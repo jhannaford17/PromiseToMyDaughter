@@ -83,6 +83,13 @@ Centralize all tier checks in `src/lib/entitlements.ts` (`useEntitlements(profil
   - **Pro / Trial (`pro_trial`, `pro_active`):** Key-Area linked goals (`key_area_id != NULL`) seeded from the up-to-4 priority-starred areas in Onboarding Gap Radar, editable minimum-viable first steps, low-energy context tagging in `goal_check_ins`, automatic `GoalStallReframeDrawer` at `consecutive_stalls >= 3` (with 1-tap shrink to a 7-day micro-experiment), and ranked next-Key-Area suggestions on completion.
   - **Dormant Vault (`has_dormant_pro_data = true`):** Vault Key-Area goals (`is_vaulted = true`) without deleting them; keep pillar-level goals and all `journal_entries` 100% active and readable/writable. All existing Core Memories, stars, photos, and videos remain **100% viewable and exportable**—never locked behind a paywall.
 - **Billing & Non-Destructive Downgrade:** Stripe webhooks (`supabase/functions/stripe-webhook/index.ts`) use `billing_webhook_events` for idempotency and trigger `vault_user_pro_data` on cancellation / `restore_user_pro_data` on resubscription. Never delete user data on downgrade.
+- **Anchor of the Day & Sharing Gating (add to Section 5):**
+  - **Free (`free`):** Simple past Vault memory resurfacing below the Dashboard grid; single-memory PNG export (`Warm Dark`). No shareable review packs.
+  - **Pro / Trial (`pro_trial`, `pro_active`):** Context-aware **"Anchor of the Day"** (switches between *grounding/repair* during rough patches and *proof-of-growth* when steady), single-memory theme toggle (`Warm Dark` / printable `Soft Warm Stone`), and curated **Weekly, Monthly & Yearly Review Share Packs** with one-tap **Partner vs. Family/Friends** privacy toggles.
+  - **Snapshot-Only Sharing Rule:** Never expose the live vault or unencrypted media URLs. All sharing generates an explicit, editable client-side snapshot where `Family / Friends` auto-strips private `Mind`/`Vitality` scores, journal reflections, and goal stalls.
+
+- **Dashboard Anchor Placement (add to Section 7):**
+  - Keep `/dashboard` above the fold limited to **1 Stage Hero Widget + 2×2 Pillar Grid**. Render **"Today's Anchor"** directly *below* the 2×2 grid as a quiet editorial card with a single shuffle control—never an interrupting popup or modal.
 
 ---
 
