@@ -36,9 +36,13 @@
 ---
 
 ## 3. Privacy & Hybrid-Split Storage Architecture
-- **Cloud Database (Supabase / PostgreSQL + RLS):** Store **numeric, enum, and structural metadata only** (`profiles`, `key_areas`, `key_area_assessments`, `pillar_goals`, `playbooks`, `user_experiments`, `co_parent_*`, `billing_webhook_events`).
-- **Local Encrypted Vault (Dexie / IndexedDB + WebCrypto AES-GCM):** Store **all sensitive free-text content locally** on the user's device (`journal_entries`, `promise_vault`, `tactical_resets`, `goal_check_ins`, and offline `sync_queue`).
-- **Zero-Knowledge Rule:** Never send raw journal text, Promise letters, or generational reflections to Supabase tables, logs, or Edge Functions.
+- **Cloud Database (Supabase / PostgreSQL + RLS):** Store **numeric, enum, and structural metadata only** (`profiles`, `key_areas`, `key_area_assessments`, `pillar_goals`, `playbooks`, `user_experiments`, `co_parent_*`, `billing_webhook_events`, `memory_metadata`).
+- **Local Encrypted Vault (Dexie / IndexedDB + WebCrypto AES-GCM):** Store **all sensitive free-text and personal media locally** on the user's device (`journal_entries`, `promise_vault`, `core_memory_media`, `tactical_resets`, `goal_check_ins`, and offline `sync_queue`).
+- **Zero-Knowledge Rule:** Never send raw journal text, Promise letters, generational reflections, or unencrypted photos/videos to Supabase tables, logs, or Edge Functions.
+- **Core Memory Media Guardrails (PWA):**
+  - Compress photos client-side (max `1280px` WebP) before saving to Dexie.
+  - Keep video attachments short/lightweight (`15–30s` clip cap or thumbnail-first) for local MVP storage.
+  - Optional Pro cloud backup must encrypt media client-side (AES-GCM) before uploading to a private, user-scoped Supabase Storage bucket.
 - **Client-Only SSR Guard (TanStack Start):** Because TanStack Start supports SSR, any code accessing **Dexie / IndexedDB (`localVaultDB`)**, **WebCrypto (AES-GCM)**, or `navigator.storage.persist()` MUST execute strictly client-side (inside `useEffect` or client-only components)—never inside SSR loaders, route `beforeLoad` server contexts, or server functions.
 - **Vault Lifecycle:** Call `ensurePersistentLocalVault()` after authenticated login. Account deletion must execute `wipeLocalVaultOnAccountDelete()` to clear IndexedDB completely.
 
@@ -53,6 +57,7 @@
   5. `connection_legacy`
 - **4 Pillars (`PillarSlug`):** `vitality` (muted sage/teal), `mind` (slate blue), `home` (warm terracotta/ochre), `legacy` (muted plum/dusk).
 - **120 Key Areas:** 24 Key Areas per child stage (6 per pillar), seeded in `public.key_areas`.
+- **Core Memory Metadata (`milestone_tag`):** `first` | `funny_quote` | `proud_moment` | `ritual` | `letter` | `everyday_magic`.
 - **Symmetrical Co-Parenting:** Partner portal (`/partner/:token`) is a two-way calibration check-in (**"Our Family Calibration"**)—never a one-sided scorecard or report on either parent. Expired (`token_expires_at` past) or already-submitted tokens render calm read-only states.
 
 ---
@@ -65,16 +70,18 @@ Centralize all tier checks in `src/lib/entitlements.ts` (`useEntitlements(profil
   - Unlimited local encrypted journaling (`journal_entries`) forever.
   - Stage-generic playbooks (`key_area_id = NULL`, `is_pro_only = false`).
   - Static Tactical Resets (4-4-6 breathing ring).
+  - **Core Memory Vault (Free):** Text descriptions + compressed local photo attachments stored on-device; starring (`isCoreMemory`) to filter inside `/vault`. Chronological browsing only.
   - No Edge AI inference calls.
 - **Pro / Trial Tier (`pro_trial`, `pro_active`):**
   - **14-Day Personalisation Proof Guarantee:** Track unique calendar days logged (`trial_journal_days_count`, max +1 per day). Day 14 unlocks the Cross-Pillar Synthesis Report.
   - Full 24-node onboarding assessment with up to **4 Priority Stars** (`is_priority = true`).
   - Full 6-node Key-Area hubs, Blind-Spot cards, and 7-day Pro experiments (`is_pro_only = true`).
   - Scoped Edge AI Mentor with deterministic rule-based fallback when WebGPU/AI is unavailable.
+  - **Core Memory Vault (Pro):** Adds short video clip attachments, milestone tagging, optional client-side encrypted cloud backup, **"This Time Last Month / Year"** resurfacing, and automatic inclusion of starred **Core Memories** inside **Weekly, Monthly & Yearly Reviews**.
 - **Goal-Setting & Check-In Loop Gating:**
   - **Free (`free`):** Broad pillar-level goals only (`key_area_id = NULL`), static starter templates or custom titles, and manual journal check-in taps (`Step forward`, `Complete`, `No progress yet`). On completion, suggest another focus in the same pillar or taking a breather. No automated stall interception.
   - **Pro / Trial (`pro_trial`, `pro_active`):** Key-Area linked goals (`key_area_id != NULL`) seeded from the up-to-4 priority-starred areas in Onboarding Gap Radar, editable minimum-viable first steps, low-energy context tagging in `goal_check_ins`, automatic `GoalStallReframeDrawer` at `consecutive_stalls >= 3` (with 1-tap shrink to a 7-day micro-experiment), and ranked next-Key-Area suggestions on completion.
-  - **Dormant Vault (`has_dormant_pro_data = true`):** Vault Key-Area goals (`is_vaulted = true`) without deleting them; keep pillar-level goals and all `journal_entries` 100% active and readable/writable.
+  - **Dormant Vault (`has_dormant_pro_data = true`):** Vault Key-Area goals (`is_vaulted = true`) without deleting them; keep pillar-level goals and all `journal_entries` 100% active and readable/writable. All existing Core Memories, stars, photos, and videos remain **100% viewable and exportable**—never locked behind a paywall.
 - **Billing & Non-Destructive Downgrade:** Stripe webhooks (`supabase/functions/stripe-webhook/index.ts`) use `billing_webhook_events` for idempotency and trigger `vault_user_pro_data` on cancellation / `restore_user_pro_data` on resubscription. Never delete user data on downgrade.
 
 ---
@@ -85,7 +92,7 @@ Centralize all tier checks in `src/lib/entitlements.ts` (`useEntitlements(profil
 - **Hard Prohibitions:**
   - **NO** bright red error badges or destructive alerts (remap `--destructive` to `--status-calm-alert`).
   - **NO** streak counters, flame icons, countdown anxiety timers, or celebratory confetti.
-  - **NO** shaming copy (*"missed"*, *"overdue"*, *"failed"*, *"behind"*). Use restorative phrasing (*"Welcome back. Pick up right where you are."*).
+  - **NO** shaming copy (*"missed"*, *"overdue"*, *"failed"*, *"behind"*, or *"0 photos captured this week"*). Use restorative phrasing (*"Welcome back. Pick up right where you are."*).
   - **NO** cluttered above-the-fold dashboard—maximum **1 Stage Hero Widget + 2×2 Pillar Grid** (subtle active goal count line only per pillar tile).
 
 ---
@@ -99,7 +106,8 @@ Centralize all tier checks in `src/lib/entitlements.ts` (`useEntitlements(profil
   1. **6-Axis Radar Chart** (matching pillar accent color)
   2. **Active Focus & Goals** (soft cap 1–2 active goals, `+15% Step`, `Mark Complete`, collapsed `Completed Goals` accordion, `+ New Goal` sheet)
   3. **6 Ranked Key Areas** sorted deterministically (**priority-starred first, then lowest score ascending**), each with score badge, priority star, and `+ Start goal` / `Active focus` pill.
-- **Vault Reviews (`/vault`):** Gate Weekly Review placeholders behind **`> 3` entries (last 7 days)** and Monthly Review placeholders behind **`> 10` entries (last 30 days)** with calm, zero-guilt progress copy when below threshold.
+- **Legacy Journal Capture (`/journal`):** When `legacy` is active, show a compact **"Capture a Core Memory"** strip with prompt, Photo/Video attach controls, milestone tag chips, and an `--accent-warm` **Star** toggle (`Mark as Core Memory`).
+- **Vault & Reviews (`/vault`):** Include filter pills (`All`, `Core Memories ★`, `Photos & Video`, `Letters`). Gate **Weekly Review** behind **`> 3` entries (last 7 days)**, **Monthly Review** behind **`> 10` entries (last 30 days)**, and **Yearly Review** for long-term reflection—weaving up to 1–3 starred Core Memories into Pro review cards.
 
 ---
 
